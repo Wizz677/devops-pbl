@@ -1,0 +1,106 @@
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2.0
+    container_name: edgepulse-mosquitto
+    restart: unless-stopped
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto/config/mosquitto.conf:/mosquitto/config/mosquitto.conf
+    networks:
+      - edgepulse-net
+    healthcheck:
+      test: ["CMD-SHELL", "mosquitto_pub -h localhost -p 1883 -t 'edgepulse/health' -m 'ping' || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  cloud_api:
+    build:
+      context: ./apps/cloud_api
+      dockerfile: Dockerfile
+    image: edgepulse-cloud-api:latest
+    container_name: edgepulse-cloud-api
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_PATH=/data/edgepulse.db
+      - ENVIRONMENT=docker-compose
+    volumes:
+      - cloud-data:/data
+    networks:
+      - edgepulse-net
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health')\" || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  edge_processor:
+    build:
+      context: ./apps/edge_processor
+      dockerfile: Dockerfile
+    image: edgepulse-edge-processor:latest
+    container_name: edgepulse-edge-processor
+    restart: unless-stopped
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+      cloud_api:
+        condition: service_healthy
+    environment:
+      - MQTT_BROKER_HOST=mosquitto
+      - MQTT_BROKER_PORT=1883
+      - MQTT_TOPIC=edgepulse/telemetry
+      - CLOUD_API_URL=http://cloud_api:8000
+      - ALERT_TEMP_THRESHOLD=35.0
+      - ALERT_HUM_THRESHOLD=75.0
+    networks:
+      - edgepulse-net
+
+  edge_agent:
+    build:
+      context: ./apps/edge_agent
+      dockerfile: Dockerfile
+    image: edgepulse-edge-agent:latest
+    container_name: edgepulse-edge-agent
+    restart: unless-stopped
+    depends_on:
+      cloud_api:
+        condition: service_healthy
+    environment:
+      - CLOUD_API_URL=http://cloud_api:8000
+      - NODE_NAME=docker-edge-node-01
+      - POD_NAME=edge-agent-standalone
+      - EDGE_ZONE=zone-a
+      - DEVICE_TYPE=simulated-raspberry-pi
+      - HEARTBEAT_INTERVAL_SEC=5.0
+    networks:
+      - edgepulse-net
+
+  iot_simulator:
+    build:
+      context: ./apps/iot_simulator
+      dockerfile: Dockerfile
+    image: edgepulse-iot-simulator:latest
+    container_name: edgepulse-iot-simulator
+    restart: unless-stopped
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+    environment:
+      - MQTT_BROKER_HOST=mosquitto
+      - MQTT_BROKER_PORT=1883
+      - MQTT_TOPIC=edgepulse/telemetry
+      - PUBLISH_INTERVAL_SEC=2.5
+      - ANOMALY_PROBABILITY=0.3
+    networks:
+      - edgepulse-net
+
+volumes:
+  cloud-data:
+
+networks:
+  edgepulse-net:
+    driver: bridge

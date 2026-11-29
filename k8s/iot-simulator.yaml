@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: iot-simulator
+  namespace: edge
+  labels:
+    app: iot-simulator
+    tier: edge
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: iot-simulator
+  template:
+    metadata:
+      labels:
+        app: iot-simulator
+        tier: edge
+    spec:
+      nodeSelector:
+        edge-role: edge
+      containers:
+        - name: iot-simulator
+          image: edgepulse-iot-simulator:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: MQTT_BROKER_HOST
+              value: "mosquitto.edge.svc.cluster.local"
+            - name: MQTT_BROKER_PORT
+              value: "1883"
+            - name: MQTT_TOPIC
+              value: "edgepulse/telemetry"
+            - name: PUBLISH_INTERVAL_SEC
+              value: "2.5"
+            - name: ANOMALY_PROBABILITY
+              value: "0.25"
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi

@@ -1,0 +1,68 @@
+---
+- name: Configure Edge Nodes in K3d Cluster
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    cluster_name: edgepulse
+
+  tasks:
+    - name: Verify kubectl connectivity to K3d cluster
+      ansible.builtin.command:
+        cmd: kubectl cluster-info
+      register: cluster_info
+      changed_when: false
+
+    - name: Display cluster status
+      ansible.builtin.debug:
+        msg: "Connected to K3d cluster: {{ cluster_info.stdout_lines[0] }}"
+
+    - name: Discover worker nodes in cluster
+      ansible.builtin.command:
+        cmd: kubectl get nodes --selector='!node-role.kubernetes.io/control-plane' -o jsonpath='{.items[*].metadata.name}'
+      register: worker_nodes_raw
+      changed_when: false
+
+    - name: Set worker node list fact
+      ansible.builtin.set_fact:
+        worker_nodes: "{{ worker_nodes_raw.stdout.split() }}"
+
+    - name: Validate that at least two worker nodes are present
+      ansible.builtin.assert:
+        that:
+          - worker_nodes | length >= 2
+        fail_msg: "Expected at least 2 worker nodes, found: {{ worker_nodes | length }}"
+        success_msg: "Found {{ worker_nodes | length }} worker nodes: {{ worker_nodes }}"
+
+    - name: Apply Edge metadata labels to worker node 0
+      ansible.builtin.command:
+        cmd: >
+          kubectl label node {{ worker_nodes[0] }}
+          edge-role=edge
+          edge-zone=zone-a
+          edge-device-type=simulated-raspberry-pi
+          --overwrite
+      register: label_node_0
+      changed_when: "'labeled' in label_node_0.stdout or 'not labeled' not in label_node_0.stdout"
+
+    - name: Apply Edge metadata labels to worker node 1
+      ansible.builtin.command:
+        cmd: >
+          kubectl label node {{ worker_nodes[1] }}
+          edge-role=edge
+          edge-zone=zone-b
+          edge-device-type=simulated-raspberry-pi
+          --overwrite
+      register: label_node_1
+      changed_when: "'labeled' in label_node_1.stdout or 'not labeled' not in label_node_1.stdout"
+
+    - name: Query labels of worker nodes for verification
+      ansible.builtin.command:
+        cmd: kubectl get nodes -L edge-role,edge-zone,edge-device-type
+      register: node_labels_output
+      changed_when: false
+
+    - name: Display verified Edge node topology
+      ansible.builtin.debug:
+        msg: "{{ node_labels_output.stdout_lines }}"

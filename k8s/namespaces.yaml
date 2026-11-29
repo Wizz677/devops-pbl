@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cloud
+  labels:
+    tier: cloud
+    app.kubernetes.io/part-of: edgepulse
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: edge
+  labels:
+    tier: edge
+    app.kubernetes.io/part-of: edgepulse

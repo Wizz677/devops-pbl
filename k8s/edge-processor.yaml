@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: edge-processor
+  namespace: edge
+  labels:
+    app: edge-processor
+    tier: edge
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: edge-processor
+  template:
+    metadata:
+      labels:
+        app: edge-processor
+        tier: edge
+    spec:
+      nodeSelector:
+        edge-role: edge
+      containers:
+        - name: edge-processor
+          image: edgepulse-edge-processor:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: MQTT_BROKER_HOST
+              value: "mosquitto.edge.svc.cluster.local"
+            - name: MQTT_BROKER_PORT
+              value: "1883"
+            - name: MQTT_TOPIC
+              value: "edgepulse/telemetry"
+            - name: CLOUD_API_URL
+              value: "http://cloud-api.cloud.svc.cluster.local:8000"
+            - name: ALERT_TEMP_THRESHOLD
+              value: "35.0"
+            - name: ALERT_HUM_THRESHOLD
+              value: "75.0"
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi

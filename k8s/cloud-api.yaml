@@ -1,0 +1,88 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: cloud-api-pvc
+  namespace: cloud
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloud-api
+  namespace: cloud
+  labels:
+    app: cloud-api
+    tier: cloud
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cloud-api
+  template:
+    metadata:
+      labels:
+        app: cloud-api
+        tier: cloud
+    spec:
+      containers:
+        - name: cloud-api
+          image: edgepulse-cloud-api:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+              name: http
+          env:
+            - name: DATABASE_PATH
+              value: "/data/edgepulse.db"
+            - name: ENVIRONMENT
+              value: "kubernetes"
+          volumeMounts:
+            - name: db-storage
+              mountPath: /data
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          livenessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: 8000
+            initialDelaySeconds: 3
+            periodSeconds: 5
+            timeoutSeconds: 2
+      volumes:
+        - name: db-storage
+          persistentVolumeClaim:
+            claimName: cloud-api-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cloud-api
+  namespace: cloud
+  labels:
+    app: cloud-api
+    tier: cloud
+spec:
+  type: ClusterIP
+  selector:
+    app: cloud-api
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000

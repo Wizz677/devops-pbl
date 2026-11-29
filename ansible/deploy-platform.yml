@@ -1,0 +1,106 @@
+---
+- name: Deploy EdgePulse Platform to Kubernetes
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    cluster_name: edgepulse
+    images_to_import:
+      - edgepulse-cloud-api:latest
+      - edgepulse-edge-processor:latest
+      - edgepulse-edge-agent:latest
+      - edgepulse-iot-simulator:latest
+      - eclipse-mosquitto:2.0
+
+  tasks:
+    - name: Apply Kubernetes namespaces (cloud and edge)
+      ansible.builtin.command:
+        cmd: kubectl apply -f "{{ playbook_dir }}/../k8s/namespaces.yaml"
+      register: ns_result
+      changed_when: "'created' in ns_result.stdout or 'configured' in ns_result.stdout"
+
+    - name: Import local container images into K3d cluster
+      ansible.builtin.command:
+        cmd: "k3d image import {{ images_to_import | join(' ') }} -c {{ cluster_name }}"
+      register: import_result
+      changed_when: true
+
+    - name: Display image import status
+      ansible.builtin.debug:
+        msg: "Images imported successfully into K3d cluster '{{ cluster_name }}'"
+
+    - name: Deploy Cloud API & Storage Manifests
+      ansible.builtin.command:
+        cmd: kubectl apply -f "{{ playbook_dir }}/../k8s/cloud-api.yaml"
+      register: cloud_api_result
+      changed_when: "'created' in cloud_api_result.stdout or 'configured' in cloud_api_result.stdout"
+
+    - name: Deploy Mosquitto MQTT Broker
+      ansible.builtin.command:
+        cmd: kubectl apply -f "{{ playbook_dir }}/../k8s/mosquitto.yaml"
+      register: mosquitto_result
+      changed_when: "'created' in mosquitto_result.stdout or 'configured' in mosquitto_result.stdout"
+
+    - name: Wait for Cloud API Deployment to be Ready
+      ansible.builtin.command:
+        cmd: kubectl rollout status deployment/cloud-api -n cloud --timeout=120s
+      changed_when: false
+
+    - name: Wait for Mosquitto Deployment to be Ready
+      ansible.builtin.command:
+        cmd: kubectl rollout status deployment/mosquitto -n edge --timeout=120s
+      changed_when: false
+
+    - name: Deploy Edge Processor Service
+      ansible.builtin.command:
+        cmd: kubectl apply -f "{{ playbook_dir }}/../k8s/edge-processor.yaml"
+      register: proc_result
+      changed_when: "'created' in proc_result.stdout or 'configured' in proc_result.stdout"
+
+    - name: Deploy Edge Node Agent DaemonSet
+      ansible.builtin.command:
+        cmd: kubectl apply -f "{{ playbook_dir }}/../k8s/edge-agent-daemonset.yaml"
+      register: ds_result
+      changed_when: "'created' in ds_result.stdout or 'configured' in ds_result.stdout"
+
+    - name: Deploy IoT Sensor Simulator
+      ansible.builtin.command:
+        cmd: kubectl apply -f "{{ playbook_dir }}/../k8s/iot-simulator.yaml"
+      register: sim_result
+      changed_when: "'created' in sim_result.stdout or 'configured' in sim_result.stdout"
+
+    - name: Wait for Edge Processor Deployment to be Ready
+      ansible.builtin.command:
+        cmd: kubectl rollout status deployment/edge-processor -n edge --timeout=120s
+      changed_when: false
+
+    - name: Wait for Edge Agent DaemonSet rollout to complete
+      ansible.builtin.command:
+        cmd: kubectl rollout status daemonset/edge-agent -n edge --timeout=120s
+      changed_when: false
+
+    - name: Wait for IoT Simulator Deployment to be Ready
+      ansible.builtin.command:
+        cmd: kubectl rollout status deployment/iot-simulator -n edge --timeout=120s
+      changed_when: false
+
+    - name: Inspect all deployed pods across cloud and edge namespaces
+      ansible.builtin.command:
+        cmd: kubectl get pods -n cloud -o wide
+      register: cloud_pods
+      changed_when: false
+
+    - name: Display Cloud pods
+      ansible.builtin.debug:
+        msg: "{{ cloud_pods.stdout_lines }}"
+
+    - name: Inspect Edge pods
+      ansible.builtin.command:
+        cmd: kubectl get pods -n edge -o wide
+      register: edge_pods
+      changed_when: false
+
+    - name: Display Edge pods
+      ansible.builtin.debug:
+        msg: "{{ edge_pods.stdout_lines }}"

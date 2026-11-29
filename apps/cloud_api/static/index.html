@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EdgePulse | Edge Computing DevOps Platform</title>
+    <link rel="stylesheet" href="/static/styles.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body class="dark-theme">
+    <div class="dashboard-wrapper">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="header-left">
+                <div class="logo-container">
+                    <span class="logo-pulse"></span>
+                    <span class="logo-icon">⚡</span>
+                    <span class="logo-title">EdgePulse</span>
+                </div>
+                <span class="logo-subtitle">Edge Computing DevOps Platform &bull; Smart IoT Monitoring</span>
+            </div>
+            <div class="header-right">
+                <div class="status-indicator">
+                    <span class="status-dot"></span>
+                    <span class="status-text" id="system-status">SYSTEM OPERATIONAL</span>
+                </div>
+                <div class="header-clock" id="live-clock">--:--:-- UTC</div>
+                <button id="toggle-autorefresh" class="btn btn-secondary">
+                    <span class="btn-icon">⏸</span> <span id="auto-refresh-label">Pause</span>
+                </button>
+                <button id="manual-refresh" class="btn btn-primary">
+                    <span class="btn-icon">🔄</span> Refresh
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="dashboard-content">
+            <!-- KPI Metrics Bar -->
+            <section class="kpi-grid">
+                <div class="kpi-card">
+                    <div class="kpi-icon-box blue">📊</div>
+                    <div class="kpi-details">
+                        <div class="kpi-label">Total Readings</div>
+                        <div class="kpi-value" id="kpi-readings">0</div>
+                    </div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-icon-box green">📡</div>
+                    <div class="kpi-details">
+                        <div class="kpi-label">Active Sensors</div>
+                        <div class="kpi-value" id="kpi-sensors">0</div>
+                    </div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-icon-box purple">🥧</div>
+                    <div class="kpi-details">
+                        <div class="kpi-label">Edge Worker Nodes</div>
+                        <div class="kpi-value" id="kpi-nodes">0 / 0</div>
+                    </div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-icon-box red">⚠️</div>
+                    <div class="kpi-details">
+                        <div class="kpi-label">Active Alerts</div>
+                        <div class="kpi-value" id="kpi-alerts">0</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Middle Section: Sensors & Edge Nodes -->
+            <div class="grid-two-columns">
+                <!-- Live Sensor Fleet -->
+                <section class="panel-section">
+                    <div class="panel-header">
+                        <div class="panel-title">
+                            <span class="panel-icon">🌡️</span>
+                            <h2>IoT Sensor Telemetry</h2>
+                        </div>
+                        <span class="badge badge-subtle" id="sensor-count-badge">4 Sensors</span>
+                    </div>
+                    <div class="sensors-grid" id="sensors-container">
+                        <div class="empty-state">Waiting for telemetry from edge sensors...</div>
+                    </div>
+                </section>
+
+                <!-- Edge Infrastructure Nodes -->
+                <section class="panel-section">
+                    <div class="panel-header">
+                        <div class="panel-title">
+                            <span class="panel-icon">🖥️</span>
+                            <h2>Edge Nodes (Raspberry Pi Workers)</h2>
+                        </div>
+                        <span class="badge badge-subtle">K3d Cluster</span>
+                    </div>
+                    <div class="nodes-list" id="nodes-container">
+                        <div class="empty-state">Waiting for DaemonSet heartbeats...</div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Bottom Section: Alerts & Live Activity Log -->
+            <div class="grid-two-columns">
+                <!-- Alerts Feed -->
+                <section class="panel-section">
+                    <div class="panel-header">
+                        <div class="panel-title">
+                            <span class="panel-icon">🚨</span>
+                            <h2>Edge Alerts & Incidents</h2>
+                        </div>
+                        <div class="alert-pills">
+                            <span class="pill-counter pill-critical" id="crit-pill">0 Critical</span>
+                            <span class="pill-counter pill-warning" id="warn-pill">0 Warning</span>
+                        </div>
+                    </div>
+                    <div class="alerts-feed" id="alerts-container">
+                        <div class="empty-state">No active anomalies detected. System operating within normal thresholds.</div>
+                    </div>
+                </section>
+
+                <!-- System Activity Audit Log -->
+                <section class="panel-section">
+                    <div class="panel-header">
+                        <div class="panel-title">
+                            <span class="panel-icon">📜</span>
+                            <h2>Live Edge Pipeline Activity</h2>
+                        </div>
+                        <span class="badge badge-accent">Auto-Logged</span>
+                    </div>
+                    <div class="activity-terminal" id="activity-container">
+                        <div class="terminal-entry empty-state">Awaiting pipeline events...</div>
+                    </div>
+                </section>
+            </div>
+        </main>
+
+        <!-- Footer -->
+        <footer class="app-footer">
+            <div class="footer-left">
+                <span>MCA PBL Project 39 &bull; EdgePulse Platform</span>
+            </div>
+            <div class="footer-right">
+                <span>Stack: Mosquitto MQTT &bull; K3d Kubernetes &bull; Ansible &bull; FastAPI &bull; Docker</span>
+            </div>
+        </footer>
+    </div>
+    <script src="/static/app.js"></script>
+</body>
+</html>
